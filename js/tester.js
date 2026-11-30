@@ -300,6 +300,10 @@
   }
 
   function runHotspot(h) {
+    // A task can end on a button click (e.g. a form's Send button) instead of a page
+    const goalClick = S.tasks[taskIndex] && S.tasks[taskIndex].goalClick;
+    if (goalClick && h.id === goalClick) { completeTask("success"); return; }
+    if (h.id && !h.to && h.scrollTo == null) { hint(h.note || "Sent ✓"); return; }
     if (h.to === "__back") {
       const p = task.path;
       let prev = null;

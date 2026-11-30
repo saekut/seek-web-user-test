@@ -374,7 +374,10 @@
     devs.forEach(k => {
       const d = ed.cfg.devices[k];
       if (!d.screens.some(s => s.id === d.start)) probs.push(`${DEVICE_LABEL[k]}: pick a start screen`);
-      ed.cfg.tasks.forEach((t, i) => { if (!d.screens.some(s => s.id === t.goal)) probs.push(`${DEVICE_LABEL[k]}: task ${i + 1}'s goal screen is missing`); });
+      ed.cfg.tasks.forEach((t, i) => {
+        if (t.goalClick) { if (!d.screens.some(s => s.hotspots.some(h => h.id === t.goalClick))) probs.push(`${DEVICE_LABEL[k]}: task ${i + 1}'s goal button is missing`); }
+        else if (!d.screens.some(s => s.id === t.goal)) probs.push(`${DEVICE_LABEL[k]}: task ${i + 1}'s goal screen is missing`);
+      });
     });
     if (!ed.cfg.tasks.length) probs.push("no tasks yet");
     const el = $("ed-problems");
@@ -514,7 +517,9 @@
       <div class="row-num">Task ${i + 1}</div>
       <div class="row-grid">
         <label class="field"><span>Short title (shown to testers)</span><input data-k="title" value="${esc(x.title)}" /></label>
-        <label class="field"><span>Goal screen</span><select data-k="goal">${opts(x.goal)}</select></label>
+        ${x.goalClick
+          ? `<label class="field"><span>Ends when tester clicks</span><input value="${esc(x.goalClickLabel || x.goalClick)} button" disabled /></label>`
+          : `<label class="field"><span>Goal screen</span><select data-k="goal">${opts(x.goal)}</select></label>`}
         <label class="field wide-col"><span>Task instructions</span><textarea data-k="prompt" rows="2">${esc(x.prompt)}</textarea></label>
       </div>
       <div class="row-tools"><span class="muted small">ID: ${esc(x.id)}</span>${rowTools(i, t.length)}</div>
@@ -777,12 +782,14 @@
   }
   function hsOk(x, others) {
     if (x.to === "__back" || x.to === "__external") return true;
+    if (x.id && !x.to && x.scrollTo == null) return true;
     if (x.scrollTo != null && (!x.to || x.to === ed.screenId)) return true;
     return !!x.to && others.some(o => o.id === x.to);
   }
   function hsLabel(x, others) {
     if (x.to === "__back") return "← Back";
     if (x.to === "__external") return "External link";
+    if (x.id && !x.to && x.scrollTo == null) return "Button: " + esc(x.note || x.id);
     if (x.scrollTo != null && (!x.to || x.to === ed.screenId)) return "Scroll on this page";
     if (!x.to) return "<i>pick a screen</i>";
     return "→ " + esc((others.find(o => o.id === x.to) || { name: "missing: " + x.to }).name);
