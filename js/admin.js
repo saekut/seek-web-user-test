@@ -633,6 +633,7 @@
       <div class="scr-props">
         <label class="field"><span>Screen name</span><input id="s-name" value="${esc(sc.name)}" /></label>
         <label class="field"><span>Screen ID</span><input id="s-id" value="${esc(sc.id)}" /></label>
+        <label class="field"><span>Fixed header height (px, 0 = none)</span><input id="s-fixed" type="number" min="0" value="${sc.fixedTop || 0}" /></label>
         <div class="scr-btns">
           <button class="btn" id="s-start" ${d.start === sc.id ? "disabled" : ""}>${icon("star")} ${d.start === sc.id ? "Start Screen" : "Make Start Screen"}</button>
           <label class="btn">${icon("upload")} Replace Image<input type="file" id="s-replace" accept="image/*" hidden /></label>
@@ -644,7 +645,7 @@
         <div class="hs-canvas-wrap ${ed.device}">
           <div class="hs-canvas" id="hs-canvas">
             <img src="${esc(sc.image)}" alt="" draggable="false" />
-            ${sc.hotspots.map((x, i) => `<div class="hs ${i === ed.hotspotIdx ? "sel" : ""} ${x.to && others.some(o => o.id === x.to) ? "" : "broken"}" data-i="${i}"
+            ${sc.hotspots.map((x, i) => `<div class="hs ${i === ed.hotspotIdx ? "sel" : ""} ${hsOk(x, others) ? "" : "broken"}" data-i="${i}"
                 style="left:${x.x / sc.width * 100}%;top:${x.y / sc.height * 100}%;width:${x.w / sc.width * 100}%;height:${x.h / sc.height * 100}%">
                 <span>${i + 1}</span>${i === ed.hotspotIdx ? '<i class="hs-handle"></i>' : ""}</div>`).join("")}
           </div>
@@ -653,10 +654,14 @@
           <b>Hotspots on this screen</b>
           <div class="hs-items">${sc.hotspots.map((x, i) => `<div class="hs-item ${i === ed.hotspotIdx ? "on" : ""}" data-i="${i}">
               <span class="hs-num">${i + 1}</span>
-              <span>→ ${x.to ? esc((others.find(o => o.id === x.to) || { name: "missing: " + x.to }).name) : "<i>pick a screen</i>"}</span></div>`).join("") || `<p class="muted small">None yet.</p>`}</div>
+              <span>${hsLabel(x, others)}</span></div>`).join("") || `<p class="muted small">None yet.</p>`}</div>
           ${h ? `<div class="hs-sel">
             <label class="field"><span>Hotspot ${ed.hotspotIdx + 1} goes to</span>
-              <select id="hs-to"><option value="">— pick screen —</option>${others.map(o => `<option value="${esc(o.id)}" ${o.id === h.to ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></label>
+              <select id="hs-to"><option value="">— pick screen —</option>
+                <option value="__back" ${h.to === "__back" ? "selected" : ""}>← Back (previous screen)</option>
+                <option value="__external" ${h.to === "__external" ? "selected" : ""}>External link (stays on page)</option>
+                ${others.map(o => `<option value="${esc(o.id)}" ${o.id === h.to ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></label>
+            ${h.scrollTo != null ? `<p class="muted small" style="margin:4px 0 8px">Scrolls to ${Math.round(h.scrollTo)}px on this screen.</p>` : ""}
             <button class="btn link-danger" id="hs-del">Delete hotspot</button>
           </div>` : ""}
         </aside>
@@ -666,6 +671,7 @@
   function bindScreenEditor(sc, d, body) {
     const rerender = () => tabScreens(body);
     $("s-name").addEventListener("input", (e) => { sc.name = e.target.value; markDirty(); });
+    $("s-fixed").addEventListener("change", (e) => { const v = Math.max(0, Math.round(+e.target.value || 0)); if (v) sc.fixedTop = v; else delete sc.fixedTop; markDirty(); });
     $("s-name").addEventListener("change", rerender);
     $("s-id").addEventListener("change", (e) => {
       const nid = slug(e.target.value);
@@ -768,6 +774,18 @@
     };
     canvas.addEventListener("pointerup", end);
     canvas.addEventListener("pointercancel", end);
+  }
+  function hsOk(x, others) {
+    if (x.to === "__back" || x.to === "__external") return true;
+    if (x.scrollTo != null && (!x.to || x.to === ed.screenId)) return true;
+    return !!x.to && others.some(o => o.id === x.to);
+  }
+  function hsLabel(x, others) {
+    if (x.to === "__back") return "← Back";
+    if (x.to === "__external") return "External link";
+    if (x.scrollTo != null && (!x.to || x.to === ed.screenId)) return "Scroll on this page";
+    if (!x.to) return "<i>pick a screen</i>";
+    return "→ " + esc((others.find(o => o.id === x.to) || { name: "missing: " + x.to }).name);
   }
   function rectFrom(a, b) {
     const x = Math.round(Math.min(a.x, b.x)), y = Math.round(Math.min(a.y, b.y));

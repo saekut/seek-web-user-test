@@ -262,3 +262,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .field input[type="checkbox"]:focus { box-shadow: none; }
 .field input[type="checkbox"]:focus-visible { box-shadow: 0 0 0 4px var(--accent-ring); }
 .field.check { cursor: pointer; user-select: none; gap: 10px !important; }
+
+/* sticky header copied from the top of the screen image */
+.fixed-bar { position: sticky; top: 0; z-index: 3; width: 100%; background-repeat: no-repeat; background-position: top left; background-size: 100% auto; overflow: hidden; cursor: default; }
+.toast.hint { background: rgba(29,29,31,.88); font-weight: 500; font-size: 14px; }
+.toast.hint::before { display: none; }

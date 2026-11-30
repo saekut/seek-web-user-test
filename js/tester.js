@@ -245,6 +245,8 @@
       screenEl.appendChild(d);
     });
     viewport.scrollTop = 0;
+    layoutBar();
+    if (!img.complete) img.addEventListener("load", layoutBar, { once: true });
     visit = { screen: sc.id, t: now() - task.startedAt, scrollMax: 0 };
     task.path.push(visit);
     requestAnimationFrame(updateScroll);
@@ -262,13 +264,30 @@
   }
   viewport.addEventListener("scroll", updateScroll, { passive: true });
 
-  screenEl.addEventListener("click", (e) => {
+  // ---- fixed (sticky) header: top `fixedTop` px of the screen stay put while scrolling ----
+  const bar = $("fixed-bar");
+  function barHeight() { return bar.hidden ? 0 : bar.offsetHeight; }
+  function layoutBar() {
+    if (!current || !current.fixedTop) { bar.hidden = true; screenEl.style.marginTop = ""; return; }
+    bar.hidden = false;
+    const w = screenEl.clientWidth || viewport.clientWidth;
+    const h = w * current.fixedTop / current.width;
+    bar.style.height = h + "px";
+    bar.style.backgroundImage = `url("${current.image}")`;
+    screenEl.style.marginTop = -h + "px";
+  }
+  window.addEventListener("resize", layoutBar);
+
+  // fx, fy = click position as fractions of the whole screen image
+  function handleClick(fx, fy, flashEl, flashX, flashY, inBar) {
     if (!task || task.status !== "in_progress" || !current) return;
-    const r = screenEl.getBoundingClientRect();
-    const fx = (e.clientX - r.left) / r.width;
-    const fy = (e.clientY - r.top) / r.height;
     const px = fx * current.width, py = fy * current.height;
-    const hit = current.hotspots.find(h => px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h);
+    let hit = null;
+    // last match wins = innermost layer (same as Figma)
+    for (const h of current.hotspots) {
+      if (inBar && h.y >= current.fixedTop) continue;
+      if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) hit = h;
+    }
     task.clicks.push({
       screen: current.id,
       x: Math.round(fx * 10000) / 10000,
@@ -276,15 +295,49 @@
       hit: !!hit,
       t: now() - task.startedAt,
     });
-    if (hit) goTo(hit.to);
-    else flashMiss(e.clientX - r.left, e.clientY - r.top);
+    if (hit) runHotspot(hit);
+    else flashMiss(flashEl, flashX, flashY);
+  }
+
+  function runHotspot(h) {
+    if (h.to === "__back") {
+      const p = task.path;
+      let prev = null;
+      for (let i = p.length - 2; i >= 0; i--) if (p[i].screen !== current.id) { prev = p[i].screen; break; }
+      goTo(prev || S.devices[device].start);
+    } else if (h.to === "__external") {
+      hint("This opens another website — not part of this test.");
+    } else if (h.scrollTo != null && (!h.to || h.to === current.id)) {
+      const scale = screenEl.clientHeight / current.height;
+      viewport.scrollTo({ top: Math.max(0, h.scrollTo * scale - barHeight()), behavior: "smooth" });
+    } else if (h.to) {
+      goTo(h.to);
+    }
+  }
+
+  let hintTimer;
+  function hint(msg) {
+    const el = $("hint-toast");
+    el.textContent = msg; el.hidden = false;
+    clearTimeout(hintTimer); hintTimer = setTimeout(() => (el.hidden = true), 2200);
+  }
+
+  screenEl.addEventListener("click", (e) => {
+    const r = screenEl.getBoundingClientRect();
+    handleClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, screenEl, e.clientX - r.left, e.clientY - r.top, false);
+  });
+  bar.addEventListener("click", (e) => {
+    if (!current) return;
+    const r = bar.getBoundingClientRect();
+    const fyImg = ((e.clientY - r.top) / r.height) * current.fixedTop / current.height;
+    handleClick((e.clientX - r.left) / r.width, fyImg, bar, e.clientX - r.left, e.clientY - r.top, true);
   });
 
-  function flashMiss(x, y) {
+  function flashMiss(el, x, y) {
     const d = document.createElement("div");
     d.className = "tap-ripple";
     d.style.left = x + "px"; d.style.top = y + "px";
-    screenEl.appendChild(d);
+    el.appendChild(d);
     setTimeout(() => d.remove(), 500);
   }
 
